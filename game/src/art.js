@@ -1,0 +1,694 @@
+// art.js — every picture in the game is painted here, in code, on one canvas:
+// night skies, the sea, the lighthouse, the dock, the rooms inside. Nothing is
+// loaded from a file; the painter draws with gradients, shapes and light.
+import { VIEW } from './config.js';
+
+function sky(ctx, top, mid, bottom) {
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+  g.addColorStop(0, top);
+  g.addColorStop(0.55, mid);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
+function stars(ctx, seed, count) {
+  let s = seed;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  ctx.fillStyle = '#fff8dc';
+  for (let i = 0; i < count; i += 1) {
+    const x = rnd() * VIEW.width;
+    const y = rnd() * 300;
+    const r = rnd() * 1.6 + 0.5;
+    ctx.globalAlpha = 0.35 + rnd() * 0.6;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function moon(ctx, x, y, r) {
+  const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 3);
+  g.addColorStop(0, 'rgba(255,244,200,0.55)');
+  g.addColorStop(1, 'rgba(255,244,200,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+  ctx.fillStyle = '#ffedb8';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(220,190,120,0.5)';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.3, y - r * 0.2, r * 0.18, 0, Math.PI * 2);
+  ctx.arc(x + r * 0.25, y + r * 0.3, r * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function sea(ctx, y, base, crest) {
+  const g = ctx.createLinearGradient(0, y, 0, VIEW.height);
+  g.addColorStop(0, crest);
+  g.addColorStop(1, base);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, y, VIEW.width, VIEW.height - y);
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 4; row += 1) {
+    const yy = y + 22 + row * 34;
+    ctx.beginPath();
+    for (let x = 0; x <= VIEW.width; x += 40) {
+      const wave = Math.sin((x + row * 130) / 90) * 5;
+      if (x === 0) ctx.moveTo(x, yy + wave);
+      else ctx.lineTo(x, yy + wave);
+    }
+    ctx.stroke();
+  }
+}
+
+function lighthouseTower(ctx, x, baseY, h, lit) {
+  const w = 110;
+  ctx.fillStyle = '#f3ead8';
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, baseY);
+  ctx.lineTo(x - w / 2 + 14, baseY - h);
+  ctx.lineTo(x + w / 2 - 14, baseY - h);
+  ctx.lineTo(x + w / 2, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c0392b';
+  for (let i = 0; i < 3; i += 1) {
+    const yy = baseY - h * (0.18 + i * 0.28);
+    ctx.fillRect(x - w / 2 + 8 + i * 2, yy, w - 16 - i * 4, h * 0.13);
+  }
+  // gallery + lamp room
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(x - 62, baseY - h - 26, 124, 12);
+  ctx.fillStyle = lit ? '#ffe9a8' : '#3a4a5a';
+  ctx.fillRect(x - 46, baseY - h - 78, 92, 52);
+  ctx.strokeStyle = '#1c2833';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(x - 46, baseY - h - 78, 92, 52);
+  ctx.beginPath();
+  ctx.moveTo(x - 52, baseY - h - 78);
+  ctx.lineTo(x, baseY - h - 108);
+  ctx.lineTo(x + 52, baseY - h - 78);
+  ctx.closePath();
+  ctx.fillStyle = '#c0392b';
+  ctx.fill();
+  if (lit) {
+    const g = ctx.createRadialGradient(x, baseY - h - 52, 10, x, baseY - h - 52, 260);
+    g.addColorStop(0, 'rgba(255,233,168,0.85)');
+    g.addColorStop(1, 'rgba(255,233,168,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 260, baseY - h - 312, 520, 520);
+    ctx.fillStyle = 'rgba(255,233,168,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x, baseY - h - 52);
+    ctx.lineTo(x - 420, baseY - h - 110);
+    ctx.lineTo(x - 420, baseY - h + 6);
+    ctx.closePath();
+    ctx.moveTo(x, baseY - h - 52);
+    ctx.lineTo(x + 420, baseY - h - 110);
+    ctx.lineTo(x + 420, baseY - h + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function plankFloor(ctx, y) {
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(0, y, VIEW.width, VIEW.height - y);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < VIEW.width; x += 90) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, VIEW.height);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.beginPath();
+  ctx.moveTo(0, y + 26);
+  ctx.lineTo(VIEW.width, y + 26);
+  ctx.stroke();
+}
+
+function woodWall(ctx, tone) {
+  ctx.fillStyle = tone;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < VIEW.width; x += 110) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, VIEW.height);
+    ctx.stroke();
+  }
+}
+
+function rug(ctx, x, y, w, h) {
+  ctx.fillStyle = '#7d2e2e';
+  ctx.beginPath();
+  ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e8c96a';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(x, y, w / 2 - 12, h / 2 - 10, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// Mara, the player character: a young sailor in a teal cloak, drawn by silhouette.
+export function drawMara(ctx, x, groundY, walking, t) {
+  const bob = walking ? Math.sin(t * 14) * 3 : Math.sin(t * 2) * 1.5;
+  const y = groundY + bob;
+  ctx.save();
+  ctx.translate(x, y);
+  // cloak
+  ctx.fillStyle = '#1f6f6b';
+  ctx.beginPath();
+  ctx.moveTo(0, -96);
+  ctx.quadraticCurveTo(-26, -60, -24, 0);
+  ctx.lineTo(24, 0);
+  ctx.quadraticCurveTo(26, -60, 0, -96);
+  ctx.fill();
+  ctx.fillStyle = '#155e5a';
+  ctx.beginPath();
+  ctx.moveTo(-24, -30);
+  ctx.lineTo(24, -30);
+  ctx.lineTo(20, 0);
+  ctx.lineTo(-20, 0);
+  ctx.closePath();
+  ctx.fill();
+  // head + hair
+  ctx.fillStyle = '#f2c9a0';
+  ctx.beginPath();
+  ctx.arc(0, -108, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#4a2f1d';
+  ctx.beginPath();
+  ctx.arc(0, -112, 13.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-13, -112, 6, 26);
+  ctx.fillRect(7, -112, 6, 26);
+  // satchel + belt
+  ctx.fillStyle = '#8b6f47';
+  ctx.fillRect(-14, -58, 28, 6);
+  ctx.fillRect(10, -52, 16, 20);
+  // boots
+  ctx.fillStyle = '#3b2a1a';
+  ctx.fillRect(-14, -4, 12, 6);
+  ctx.fillRect(2, -4, 12, 6);
+  ctx.restore();
+}
+
+function drawGull(ctx, x, y, t, gone) {
+  if (gone) return;
+  const flap = Math.sin(t * 6) * 10;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#f5f5f0';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(24, -8, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f39c12';
+  ctx.beginPath();
+  ctx.moveTo(32, -10);
+  ctx.lineTo(42, -6);
+  ctx.lineTo(32, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#1c2833';
+  ctx.beginPath();
+  ctx.arc(26, -10, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e8e8e0';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-6, -4);
+  ctx.quadraticCurveTo(-26, -22 - flap, -40, -8 - flap);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBram(ctx, x, y, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#5d4037';
+  ctx.beginPath();
+  ctx.moveTo(0, -150);
+  ctx.quadraticCurveTo(-34, -90, -30, 0);
+  ctx.lineTo(30, 0);
+  ctx.quadraticCurveTo(34, -90, 0, -150);
+  ctx.fill();
+  ctx.fillStyle = '#f2c9a0';
+  ctx.beginPath();
+  ctx.arc(0, -164, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8e8e8';
+  ctx.beginPath();
+  ctx.arc(0, -152, 12, 0, Math.PI);
+  ctx.fill();
+  ctx.fillStyle = '#7d6608';
+  ctx.beginPath();
+  ctx.moveTo(-18, -172);
+  ctx.lineTo(18, -172);
+  ctx.lineTo(14, -182);
+  ctx.lineTo(-14, -182);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(-20, -174, 40, 5);
+  // fishing rod
+  ctx.strokeStyle = '#6b4a2f';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(28, -60);
+  ctx.lineTo(70, -170);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(70, -170);
+  ctx.quadraticCurveTo(60, -60, 44, 6);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function paintTitle(ctx, t) {
+  sky(ctx, '#0b1026', '#1b2a4a', '#3a2f4d');
+  stars(ctx, 12345, 130);
+  moon(ctx, 1050, 110, 42);
+  sea(ctx, 470, '#0d2137', '#274b63');
+  lighthouseTower(ctx, 320, 560, 330, false);
+  // title text painted on the scene
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(330, 120, 620, 150);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.font = 'bold 64px Georgia, serif';
+  ctx.fillText('THE LAST LIGHT', 640, 185);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = 'italic 26px Georgia, serif';
+  ctx.fillText('A point-and-click mystery of the lighthouse keeper', 640, 228);
+  ctx.font = '20px Georgia, serif';
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText('Click anywhere to begin  ·  J for journal  ·  I for inventory', 640, 258);
+}
+
+export function paintEnding(ctx, score, moves) {
+  sky(ctx, '#0b1026', '#274b63', '#7a5a3a');
+  stars(ctx, 999, 90);
+  lighthouseTower(ctx, 640, 620, 380, true);
+  sea(ctx, 560, '#12303f', '#2a5a6b');
+  ctx.fillStyle = 'rgba(5,8,20,0.45)';
+  ctx.fillRect(240, 62, 800, 200);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffe9a8';
+  ctx.font = 'bold 56px Georgia, serif';
+  ctx.fillText('THE LIGHT IS LIT', 640, 110);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = 'italic 24px Georgia, serif';
+  ctx.fillText('The Starling turns toward home. The last light burns again.', 640, 150);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 30px Georgia, serif';
+  ctx.fillText(`Score: ${score} / 1000   ·   ${moves} moves`, 640, 200);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = '20px Georgia, serif';
+  ctx.fillText('Thank you for playing — press R to play again.', 640, 240);
+}
+
+export function paintScene(ctx, scene, state, t) {
+  if (scene === 'dock') paintDock(ctx, state, t);
+  else if (scene === 'base') paintBase(ctx, state, t);
+  else if (scene === 'cellar') paintCellar(ctx, state, t);
+  else if (scene === 'lamp') paintLamp(ctx, state, t);
+}
+
+function paintDock(ctx, state, t) {
+  sky(ctx, '#0b1026', '#1b2a4a', '#2f4a5e');
+  stars(ctx, 777, 110);
+  moon(ctx, 170, 100, 38);
+  sea(ctx, 430, '#0d2137', '#274b63');
+  lighthouseTower(ctx, 1180, 470, 300, false);
+  // boat
+  ctx.fillStyle = '#4a2f1d';
+  ctx.beginPath();
+  ctx.moveTo(520, 520);
+  ctx.lineTo(790, 520);
+  ctx.lineTo(750, 570);
+  ctx.lineTo(560, 570);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(648, 400, 8, 122);
+  ctx.fillStyle = '#f3ead8';
+  ctx.beginPath();
+  ctx.moveTo(656, 405);
+  ctx.lineTo(656, 500);
+  ctx.lineTo(730, 500);
+  ctx.closePath();
+  ctx.fill();
+  // dock planks
+  plankFloor(ctx, 560);
+  // crate
+  if (!state.flags.crateOpened) {
+    ctx.fillStyle = '#8b6f47';
+    ctx.fillRect(120, 470, 150, 120);
+    ctx.strokeStyle = '#5d4037';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(120, 470, 150, 120);
+    ctx.beginPath();
+    ctx.moveTo(120, 470);
+    ctx.lineTo(270, 590);
+    ctx.moveTo(270, 470);
+    ctx.lineTo(120, 590);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#6b4a2f';
+    ctx.fillRect(120, 520, 150, 70);
+    ctx.fillRect(120, 470, 150, 14);
+    ctx.save();
+    ctx.translate(195, 480);
+    ctx.rotate(-0.4);
+    ctx.fillRect(-35, -6, 70, 12);
+    ctx.restore();
+  }
+  // bucket
+  ctx.fillStyle = '#7f8c8d';
+  ctx.fillRect(330, 530, 80, 60);
+  ctx.fillStyle = '#5d6d7e';
+  ctx.fillRect(325, 525, 90, 10);
+  if (!state.flags.fishTaken) {
+    ctx.fillStyle = '#7fb3d5';
+    ctx.beginPath();
+    ctx.ellipse(370, 530, 22, 8, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  drawGull(ctx, 945, 185, t, state.flags.gullGone);
+  drawBram(ctx, 1075, 600, t);
+  // path sign
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(1205, 420, 10, 130);
+  ctx.fillStyle = '#8b6f47';
+  ctx.fillRect(1160, 390, 100, 36);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = 'bold 15px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LIGHTHOUSE', 1210, 413);
+}
+
+function paintBase(ctx, state, t) {
+  woodWall(ctx, '#4a3220');
+  // window with night sea
+  ctx.fillStyle = '#0d2137';
+  ctx.fillRect(90, 130, 210, 190);
+  ctx.fillStyle = '#274b63';
+  ctx.fillRect(95, 135, 200, 90);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath();
+  ctx.arc(250, 175, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#2c1a0e';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(90, 130, 210, 190);
+  ctx.beginPath();
+  ctx.moveTo(195, 130);
+  ctx.lineTo(195, 320);
+  ctx.moveTo(90, 225);
+  ctx.lineTo(300, 225);
+  ctx.stroke();
+  // front door
+  ctx.fillStyle = '#5d4037';
+  ctx.fillRect(560, 230, 160, 370);
+  ctx.strokeStyle = '#2c1a0e';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(560, 230, 160, 370);
+  ctx.beginPath();
+  ctx.arc(700, 420, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#d4af37';
+  ctx.fill();
+  if (!state.flags.doorUnlocked) {
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(686, 400, 26, 34);
+    ctx.beginPath();
+    ctx.arc(699, 396, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // desk
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(150, 480, 230, 120);
+  ctx.fillRect(160, 430, 210, 50);
+  ctx.fillStyle = '#8b6f47';
+  ctx.fillRect(160, 430, 210, 10);
+  if (state.flags.deskOpened) {
+    ctx.fillStyle = '#f0e6d2';
+    ctx.fillRect(180, 400, 60, 30);
+    ctx.fillStyle = '#d4af37';
+    ctx.beginPath();
+    ctx.arc(290, 415, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // painting
+  ctx.fillStyle = '#d4af37';
+  ctx.fillRect(880, 170, 190, 150);
+  ctx.fillStyle = '#1b2a4a';
+  ctx.fillRect(890, 180, 170, 130);
+  ctx.fillStyle = '#274b63';
+  ctx.fillRect(890, 240, 170, 70);
+  ctx.fillStyle = '#f3ead8';
+  ctx.beginPath();
+  ctx.moveTo(975, 210);
+  ctx.lineTo(1010, 260);
+  ctx.lineTo(940, 260);
+  ctx.closePath();
+  ctx.fill();
+  if (state.flags.paintingMoved && !state.flags.shardPaintingTaken) {
+    ctx.fillStyle = '#ffe9a8';
+    ctx.save();
+    ctx.translate(975, 245);
+    ctx.rotate(0.5);
+    ctx.fillRect(-16, -16, 32, 32);
+    ctx.restore();
+  }
+  // cellar door
+  ctx.fillStyle = '#3b2a1a';
+  ctx.fillRect(1100, 420, 130, 180);
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1100, 420, 130, 180);
+  if (!state.flags.cellarUnlocked) {
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(1152, 490, 22, 30);
+  }
+  // stairs
+  ctx.fillStyle = '#2c1a0e';
+  for (let i = 0; i < 5; i += 1) {
+    ctx.fillRect(770, 220 + i * 70, 130 - i * 8, 26);
+  }
+  ctx.fillStyle = '#d4af37';
+  ctx.font = 'bold 16px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('▲ LAMP ROOM', 835, 205);
+  rug(ctx, 640, 660, 420, 60);
+}
+
+function paintCellar(ctx, state, t) {
+  woodWall(ctx, '#241a12');
+  // stone arch
+  ctx.fillStyle = '#3a3a3a';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 220);
+  ctx.quadraticCurveTo(640, 420, 1280, 220);
+  ctx.lineTo(1280, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#241a12';
+  ctx.beginPath();
+  ctx.moveTo(60, 0);
+  ctx.lineTo(60, 210);
+  ctx.quadraticCurveTo(640, 390, 1220, 210);
+  ctx.lineTo(1220, 0);
+  ctx.closePath();
+  ctx.fill();
+  plankFloor(ctx, 560);
+  const lit = state.flags.lanternLit;
+  // barrels
+  ctx.fillStyle = '#5d4037';
+  for (const bx of [150, 250]) {
+    ctx.beginPath();
+    ctx.ellipse(bx + 40, 520, 40, 70, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 3;
+  for (const bx of [150, 250]) {
+    ctx.beginPath();
+    ctx.ellipse(bx + 40, 495, 40, 12, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(bx + 40, 545, 40, 12, 0, 0, Math.PI);
+    ctx.stroke();
+  }
+  // chest
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(500, 480, 260, 110);
+  ctx.strokeStyle = '#2c1a0e';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(500, 480, 260, 110);
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillRect(500, 480, 260, 14);
+  ctx.fillRect(615, 480, 30, 110);
+  if (state.flags.chestOpened) {
+    ctx.save();
+    ctx.translate(500, 482);
+    ctx.rotate(-0.5);
+    ctx.fillStyle = '#8b6f47';
+    ctx.fillRect(0, -36, 240, 36);
+    ctx.strokeStyle = '#2c1a0e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, -36, 240, 36);
+    ctx.restore();
+    ctx.fillStyle = '#3a3a3a';
+    ctx.beginPath();
+    ctx.arc(500, 482, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    ctx.arc(630, 500, 12 + Math.sin(t * 4) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(618, 520, 24, 30);
+  }
+  // cobweb
+  ctx.strokeStyle = 'rgba(220,220,220,0.5)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 5; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(880, 150);
+    ctx.lineTo(880 + i * 40, 280);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(880, 150);
+    ctx.lineTo(1060, 150 + i * 30);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(880, 150, 40, 0, Math.PI / 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(880, 150, 70, 0, Math.PI / 2);
+  ctx.stroke();
+  // lantern glow + darkness
+  if (lit) {
+    const g = ctx.createRadialGradient(state.mara.x, 520, 40, state.mara.x, 520, 420);
+    g.addColorStop(0, 'rgba(255,220,130,0.28)');
+    g.addColorStop(1, 'rgba(255,220,130,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  } else {
+    ctx.fillStyle = 'rgba(2,2,8,0.82)';
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+    const g = ctx.createRadialGradient(state.mara.x, 520, 20, state.mara.x, 520, 150);
+    g.addColorStop(0, 'rgba(255,220,130,0.20)');
+    g.addColorStop(1, 'rgba(255,220,130,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+    ctx.fillStyle = '#f3ead8';
+    ctx.font = 'italic 22px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('It is pitch dark down here. I need a lit lantern.', 640, 300);
+  }
+}
+
+function paintLamp(ctx, state, t) {
+  sky(ctx, '#0b1026', '#1b2a4a', '#2f4a5e');
+  stars(ctx, 4242, 80);
+  // round room walls
+  ctx.fillStyle = '#3a2f4d';
+  ctx.fillRect(0, 0, VIEW.width, 200);
+  ctx.fillStyle = '#4a3a5e';
+  ctx.beginPath();
+  ctx.ellipse(640, 200, 700, 60, 0, 0, Math.PI);
+  ctx.fill();
+  // sea window
+  ctx.fillStyle = '#0d2137';
+  ctx.beginPath();
+  ctx.arc(195, 245, 95, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#274b63';
+  ctx.fillRect(105, 245, 180, 60);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath();
+  ctx.arc(240, 210, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(195, 245, 95, 0, Math.PI * 2);
+  ctx.stroke();
+  plankFloor(ctx, 560);
+  // lens frame
+  const placed = state.flags.shardsPlaced;
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(720, 260, 140, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#8b6f47';
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(720 + Math.cos(a) * 140, 260 + Math.sin(a) * 140);
+    ctx.lineTo(720 + Math.cos(a) * 170, 260 + Math.sin(a) * 170);
+    ctx.stroke();
+  }
+  for (let i = 0; i < placed; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+    ctx.fillStyle = 'rgba(255,233,168,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(720, 260);
+    ctx.arc(720, 260, 132, a - 0.9, a + 0.9);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (placed < 3) {
+    ctx.fillStyle = '#f3ead8';
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${3 - placed} shard${3 - placed === 1 ? '' : 's'} missing`, 720, 265);
+  }
+  // the great lamp
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(640, 430, 160, 30);
+  ctx.fillStyle = state.flags.lampLit ? '#ffe9a8' : '#5d6d7e';
+  ctx.beginPath();
+  ctx.ellipse(720, 460, 80, 46, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillRect(700, 500, 40, 60);
+  if (state.flags.lampLit) {
+    const g = ctx.createRadialGradient(720, 440, 10, 720, 440, 380);
+    g.addColorStop(0, 'rgba(255,233,168,0.9)');
+    g.addColorStop(1, 'rgba(255,233,168,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(340, 60, 760, 760);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.moveTo(720, 400);
+    ctx.quadraticCurveTo(690, 440, 720, 470);
+    ctx.quadraticCurveTo(750, 440, 720, 400);
+    ctx.fill();
+  }
+  // stairs down
+  ctx.fillStyle = '#2c1a0e';
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillRect(1140, 480 + i * 26, 110 - i * 6, 20);
+  }
+  rug(ctx, 720, 660, 380, 54);
+}

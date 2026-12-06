@@ -1,0 +1,227 @@
+/* style.css — the frame around the canvas: night blues, brass and parchment,
+   the same palette the painter uses inside the scenes. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #0b1026;
+  color: #f3ead8;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+#app {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 14px 20px;
+}
+
+#topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 6px 2px 10px;
+  border-bottom: 2px solid #d4af37;
+}
+
+#title-block h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 2px;
+  color: #ffe9a8;
+}
+
+#objective {
+  margin: 4px 0 0;
+  font-style: italic;
+  color: #c9d4e0;
+  font-size: 15px;
+}
+
+#top-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#score {
+  font-weight: bold;
+  color: #ffd166;
+  font-size: 17px;
+  margin-right: 6px;
+}
+
+button {
+  font-family: Georgia, serif;
+  font-size: 15px;
+  background: #1b2a4a;
+  color: #ffe9a8;
+  border: 1px solid #d4af37;
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #274b63;
+}
+
+#stage {
+  position: relative;
+  margin-top: 10px;
+  border: 3px solid #d4af37;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#dialogue {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 14px;
+  background: rgba(10, 12, 28, 0.92);
+  border: 1px solid #ffd166;
+  border-radius: 8px;
+  padding: 12px 16px;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+#dialogue.hidden,
+#journal.hidden {
+  display: none;
+}
+
+#dialogue-name {
+  font-weight: bold;
+  color: #ffd166;
+  white-space: nowrap;
+}
+
+#dialogue-text {
+  flex: 1;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+#dialogue-next {
+  color: #ffd166;
+  animation: blink 1.2s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+#journal {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 12%;
+  background: #f3ead8;
+  color: #2c1a0e;
+  border: 3px solid #8b6f47;
+  border-radius: 8px;
+  padding: 18px 22px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+
+#journal h2 {
+  margin: 0 0 10px;
+  font-size: 24px;
+}
+
+#journal-list {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  line-height: 1.6;
+  font-size: 16px;
+}
+
+#journal-close {
+  background: #8b6f47;
+  border-color: #5d4037;
+}
+
+#inventory-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #1b2a4a;
+  border: 1px solid #d4af37;
+  border-radius: 8px;
+  min-height: 74px;
+}
+
+#inventory-label {
+  font-weight: bold;
+  color: #ffd166;
+  white-space: nowrap;
+}
+
+#inventory {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.inv-empty {
+  color: #c9d4e0;
+  font-style: italic;
+  font-size: 14px;
+  align-self: center;
+}
+
+.inv-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 86px;
+  padding: 6px 8px;
+  background: #0b1026;
+  border: 1px solid #5d6d7e;
+}
+
+.inv-slot.selected {
+  border: 2px solid #ffd166;
+  background: #274b63;
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.5);
+}
+
+.inv-glyph {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.inv-name {
+  font-size: 12px;
+  color: #f3ead8;
+}
+
+#inventory-hint {
+  font-size: 12px;
+  color: #9fb0c3;
+  font-style: italic;
+  max-width: 260px;
+}
+
+#help {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #9fb0c3;
+  text-align: center;
+}
