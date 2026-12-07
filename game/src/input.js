@@ -8,6 +8,7 @@ import { soundClick } from './audio.js';
 export function bindInput(canvas, game) {
   let hover = null;
   let hoverIndex = -1;
+  let lastScene = game.state.scene;
 
   function toCanvas(event) {
     const rect = canvas.getBoundingClientRect();
@@ -55,6 +56,10 @@ export function bindInput(canvas, game) {
 
   document.addEventListener('keydown', (event) => {
     const state = game.state;
+    if (state.scene !== lastScene) {
+      lastScene = state.scene;
+      hoverIndex = -1;
+    }
     if (event.key === 'j' || event.key === 'J') {
       game.toggleJournal();
       return;

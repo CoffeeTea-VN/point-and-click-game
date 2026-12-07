@@ -3,11 +3,11 @@
 // how the lamp finally lights. The renderer only shows this state; input only
 // asks it to act.
 import { GROUND, HOTSPOTS, SCORE, SCENE_ENTRY } from './config.js';
-import { BRAM_AFTER_KEY, BRAM_AFTER_SHARD, BRAM_FIRST, BRAM_LATE, INTRO, JOURNAL_ENTRIES, LOOKS } from './story.js';
+import { BRAM_AFTER_CHEST, BRAM_AFTER_CHEST_DONE, BRAM_AFTER_KEY, BRAM_AFTER_LANTERN, BRAM_AFTER_SHARD, BRAM_FIRST, BRAM_LATE, GEARS_NOTE, INTRO, JOURNAL_ENTRIES, LOOKS } from './story.js';
 
 export function freshState() {
   return {
-    scene: 'dock',
+    scene: 'title',
     mara: { x: SCENE_ENTRY.dock, y: GROUND.dock, targetX: null, walking: false },
     inventory: [],
     selected: null,
@@ -23,6 +23,11 @@ export function freshState() {
       cellarUnlocked: false,
       lanternLit: false,
       chestOpened: false,
+      workshopSeen: false,
+      gear1: 1,
+      gear2: 3,
+      gear3: 2,
+      winderFixed: false,
       shardsPlaced: 0,
       lampOil: false,
       lampWick: false,
@@ -182,7 +187,11 @@ export function useItemOn(state, item, spotId) {
     say(state, [{ who: 'Mara', text: 'The fresh wick drinks up the oil. One flame, and the light will burn.' }]);
     return true;
   }
-  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && !f.lampLit) {
+  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && !f.winderFixed) {
+    say(state, [{ who: 'Mara', text: 'Oil and wick are ready — but the winding gears are seized. The lamp won’t hold a flame until they turn. The workshop, off the ground floor, holds the gears.' }]);
+    return true;
+  }
+  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && f.winderFixed && !f.lampLit) {
     f.lampLit = true;
     f.won = true;
     takeItem(state, 'matches');
@@ -258,10 +267,16 @@ export function activateHotspot(state, spotId) {
         addScore(state, 'talkBram');
         addJournal(state, 'lantern', JOURNAL_ENTRIES.lantern);
         say(state, BRAM_FIRST);
-      } else if (hasItem(state, 'rustyKey') || f.doorUnlocked) {
-        say(state, BRAM_AFTER_KEY);
-      } else if (f.gullGone) {
+      } else if (f.chestOpened && !f.winderFixed) {
+        say(state, BRAM_AFTER_CHEST);
+      } else if (f.chestOpened) {
+        say(state, BRAM_AFTER_CHEST_DONE);
+      } else if (f.lanternLit) {
+        say(state, BRAM_AFTER_LANTERN);
+      } else if (f.gullGone && !f.doorUnlocked) {
         say(state, BRAM_AFTER_SHARD);
+      } else if (f.doorUnlocked) {
+        say(state, BRAM_AFTER_KEY);
       } else {
         say(state, BRAM_LATE);
       }
@@ -327,6 +342,16 @@ export function activateHotspot(state, spotId) {
       }
       return;
     }
+    if (spotId === 'workshop') {
+      if (!f.workshopSeen) {
+        f.workshopSeen = true;
+        say(state, [
+          { who: 'Mara', text: 'Elias’s workshop — oil, brass, and the smell of old rope. The great winding gears hang silent on the wall.' },
+        ]);
+      }
+      enterScene(state, 'workshop');
+      return;
+    }
     if (spotId === 'stairs') {
       enterScene(state, 'lamp');
       return;
@@ -373,6 +398,41 @@ export function activateHotspot(state, spotId) {
     }
   }
 
+  if (scene === 'workshop') {
+    if (spotId === 'gear1' || spotId === 'gear2' || spotId === 'gear3') {
+      if (f.winderFixed) {
+        say(state, [{ who: 'Mara', text: 'The clockwork hums, steady and true. The lamp will hold its light.' }]);
+        return;
+      }
+      f[spotId] = (f[spotId] + 1) % 4;
+      if (f.gear1 === 0 && f.gear2 === 0 && f.gear3 === 0) {
+        f.winderFixed = true;
+        addScore(state, 'gearsFixed');
+        addJournal(state, 'winder', JOURNAL_ENTRIES.winder);
+        say(state, [
+          { who: 'Mara', text: 'Click — click — CLICK. All three teeth point to the sky, and the winding gears shudder back to life!' },
+          { who: 'Mara', text: 'The lamp can hold its light now. Up to the lamp room: lens, oil, wick, flame.' },
+        ]);
+      } else {
+        say(state, [{ who: 'Mara', text: 'The gear turns with a brass click. Not yet — its tooth must point to the sky.' }]);
+      }
+      return;
+    }
+    if (spotId === 'workbench') {
+      say(state, LOOKS.workbench);
+      return;
+    }
+    if (spotId === 'note') {
+      addJournal(state, 'gears', JOURNAL_ENTRIES.gears);
+      say(state, GEARS_NOTE);
+      return;
+    }
+    if (spotId === 'exit') {
+      enterScene(state, 'base');
+      return;
+    }
+  }
+
   if (scene === 'lamp') {
     if (spotId === 'lens') {
       if (f.shardsPlaced === 3) {
@@ -388,7 +448,7 @@ export function activateHotspot(state, spotId) {
       } else if (!f.lampWick) {
         say(state, [{ who: 'Mara', text: 'Oil is in. The lamp needs a fresh wick before it can burn.' }]);
       } else if (!f.lampLit) {
-        say(state, [{ who: 'Mara', text: 'Oil and wick, ready. Strike a match — and the light comes home.' }]);
+        say(state, [{ who: 'Mara', text: f.winderFixed ? 'Oil and wick, ready. Strike a match — and the light comes home.' : 'Oil and wick, ready — but the winding gears are seized. I must fix them in the workshop first.' }]);
       }
       return;
     }

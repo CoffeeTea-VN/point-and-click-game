@@ -95,6 +95,7 @@ button:hover {
   display: flex;
   gap: 12px;
   align-items: baseline;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.55);
 }
 
 #dialogue.hidden,
@@ -118,6 +119,10 @@ button:hover {
   color: #ffd166;
   animation: blink 1.2s infinite;
 }
+
+#dialogue[data-who="bram"] { border-color: #e8a33d; }
+#dialogue[data-who="bram"] #dialogue-name { color: #e8a33d; }
+#dialogue[data-who="mara"] #dialogue-name { color: #7fd1c8; }
 
 @keyframes blink {
   0%, 100% { opacity: 1; }
@@ -194,6 +199,7 @@ button:hover {
   padding: 6px 8px;
   background: #0b1026;
   border: 1px solid #5d6d7e;
+  position: relative;
 }
 
 .inv-slot.selected {
@@ -205,6 +211,19 @@ button:hover {
 .inv-glyph {
   font-size: 26px;
   line-height: 1.2;
+}
+
+.inv-count {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffd166;
+}
+.journal-progress {
+  font-weight: bold;
+  color: #7d2e2e;
 }
 
 .inv-name {

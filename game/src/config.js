@@ -9,6 +9,7 @@ export const GROUND = {
   base: 600,
   cellar: 606,
   lamp: 604,
+  workshop: 600,
 };
 
 export const SCENE_NAMES = {
@@ -16,6 +17,7 @@ export const SCENE_NAMES = {
   base: 'Lighthouse Ground Floor',
   cellar: 'The Cellar',
   lamp: 'The Lamp Room',
+  workshop: "The Keeper's Workshop",
 };
 
 // A hotspot is a rectangle in canvas space plus the verb the cursor shows.
@@ -35,6 +37,7 @@ export const HOTSPOTS = {
     { id: 'painting', x: 880, y: 170, w: 190, h: 150, verb: 'Look', label: 'Storm painting' },
     { id: 'cellarDoor', x: 1100, y: 420, w: 130, h: 170, verb: 'Open', label: 'Cellar door' },
     { id: 'stairs', x: 770, y: 200, w: 130, h: 340, verb: 'Go', label: 'Stairs to the lamp room' },
+    { id: 'workshop', x: 1080, y: 170, w: 120, h: 200, verb: 'Go', label: 'Workshop door' },
     { id: 'exit', x: 40, y: 470, w: 110, h: 130, verb: 'Go', label: 'Back to the dock' },
   ],
   cellar: [
@@ -49,10 +52,18 @@ export const HOTSPOTS = {
     { id: 'window', x: 90, y: 150, w: 210, h: 190, verb: 'Look', label: 'Sea window' },
     { id: 'stairsDown', x: 1140, y: 470, w: 110, h: 140, verb: 'Go', label: 'Stairs down' },
   ],
+  workshop: [
+    { id: 'gear1', x: 430, y: 180, w: 130, h: 130, verb: 'Turn', label: 'Brass gear' },
+    { id: 'gear2', x: 600, y: 150, w: 150, h: 150, verb: 'Turn', label: 'Brass gear' },
+    { id: 'gear3', x: 790, y: 180, w: 130, h: 130, verb: 'Turn', label: 'Brass gear' },
+    { id: 'workbench', x: 150, y: 430, w: 260, h: 150, verb: 'Look', label: 'Workbench' },
+    { id: 'note', x: 1080, y: 150, w: 130, h: 130, verb: 'Read', label: "Elias's note" },
+    { id: 'exit', x: 40, y: 470, w: 110, h: 130, verb: 'Go', label: 'Back to ground floor' },
+  ],
 };
 
 // Where Mara stands when a scene opens, and where she walks to use each hotspot.
-export const SCENE_ENTRY = { dock: 640, base: 300, cellar: 300, lamp: 640 };
+export const SCENE_ENTRY = { dock: 640, base: 300, cellar: 300, lamp: 640, workshop: 640 };
 
 export const ITEM_DEFS = {
   rustyKey: { name: 'Rusty Key', color: '#b08d57', glyph: '🗝' },
@@ -76,5 +87,6 @@ export const SCORE = {
   shardPainting: 100,
   chestOpened: 150,
   shardPlaced: 50,
-  lampLit: 300,
+  gearsFixed: 100,
+  lampLit: 200,
 };

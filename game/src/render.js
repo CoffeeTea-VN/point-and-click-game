@@ -9,6 +9,8 @@ import { JOURNAL_INTRO } from './story.js';
 export function createRenderer(canvas, dom, game) {
   const ctx = canvas.getContext('2d');
   let last = performance.now();
+  let lastScene = game.state.scene;
+  let sceneSince = performance.now();
 
   function drawHotspotGlow(t) {
     const state = game.state;
@@ -39,7 +41,7 @@ export function createRenderer(canvas, dom, game) {
       ctx.restore();
       if (isHover) {
         ctx.save();
-        ctx.font = 'bold 17px Georgia, serif';
+        ctx.font = 'bold 18px Georgia, serif';
         const label = `${spot.verb} — ${spot.label}`;
         const w = ctx.measureText(label).width + 22;
         const lx = Math.max(8, Math.min(VIEW.width - w - 8, cx - w / 2));
@@ -62,6 +64,10 @@ export function createRenderer(canvas, dom, game) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const state = game.state;
+    if (state.scene !== lastScene) {
+      lastScene = state.scene;
+      sceneSince = now;
+    }
     if (state.scene !== 'title' && state.scene !== 'end') {
       game.stepWalk(dt);
     }
@@ -69,13 +75,20 @@ export function createRenderer(canvas, dom, game) {
     if (state.scene === 'title') {
       paintTitle(ctx, t);
     } else if (state.scene === 'end') {
-      paintEnding(ctx, state.score, state.moves);
+      paintEnding(ctx, state.score, state.moves, t);
     } else {
       paintScene(ctx, state.scene, state, t);
       drawHotspotGlow(t);
       drawMara(ctx, state.mara.x, state.mara.y, state.mara.walking, t);
       if (state.scene === 'cellar' && !state.flags.lanternLit) {
         // Mara is the only thing visible in the dark; keep her drawn above it.
+      }
+    }
+    if (!game.noFade) {
+      const fade = 1 - (now - sceneSince) / 300;
+      if (fade > 0) {
+        ctx.fillStyle = `rgba(4,6,16,${(fade * 0.85).toFixed(3)})`;
+        ctx.fillRect(0, 0, VIEW.width, VIEW.height);
       }
     }
     requestAnimationFrame(frame);
@@ -89,6 +102,7 @@ export function createRenderer(canvas, dom, game) {
       dom.dialogue.classList.remove('hidden');
       dom.dialogueName.textContent = line.who;
       dom.dialogueText.textContent = line.text;
+      dom.dialogue.dataset.who = line.who.toLowerCase();
     } else {
       dom.dialogue.classList.add('hidden');
     }
@@ -100,12 +114,20 @@ export function createRenderer(canvas, dom, game) {
       empty.textContent = 'Inventory is empty — click things in the scene to pick them up.';
       dom.inventory.appendChild(empty);
     }
-    for (const id of state.inventory) {
+    const counts = new Map();
+    for (const id of state.inventory) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const [id, n] of counts) {
       const def = ITEM_DEFS[id];
       const slot = document.createElement('button');
       slot.className = 'inv-slot' + (state.selected === id ? ' selected' : '');
       slot.type = 'button';
       slot.innerHTML = `<span class="inv-glyph">${def.glyph}</span><span class="inv-name">${def.name}</span>`;
+      if (n > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'inv-count';
+        badge.textContent = '×' + n;
+        slot.appendChild(badge);
+      }
       slot.title = state.selected === id
         ? 'Selected — click a hotspot to use it, or click again to put it away'
         : `Click to select ${def.name}`;
@@ -124,6 +146,11 @@ export function createRenderer(canvas, dom, game) {
     const intro = document.createElement('li');
     intro.textContent = JOURNAL_INTRO;
     dom.journalList.appendChild(intro);
+    const prog = document.createElement('li');
+    prog.className = 'journal-progress';
+    const f = state.flags;
+    prog.textContent = `Lens shards set: ${f.shardsPlaced}/3 · Lamp: oil ${f.lampOil ? '✓' : '—'} · wick ${f.lampWick ? '✓' : '—'} · flame ${f.lampLit ? '✓' : '—'} · gears ${f.winderFixed ? 'wound ✓' : 'seized —'}`;
+    dom.journalList.appendChild(prog);
     for (const entry of state.journal) {
       const li = document.createElement('li');
       li.textContent = entry.text;

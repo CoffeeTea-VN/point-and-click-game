@@ -24,6 +24,23 @@ export const BRAM_LATE = [
   { who: 'Bram', text: 'The lens, the oil, the flame — Elias wrote it in his logbook a hundred times. You are nearly there, Mara.' },
 ];
 
+export const BRAM_AFTER_LANTERN = [
+  { who: 'Bram', text: 'That lantern burning bright? Good. The cellar will give up its secrets now — mind the chest, it bites.' },
+];
+
+export const BRAM_AFTER_CHEST = [
+  { who: 'Bram', text: 'Three shards, you say? Then up you go, girl — but first, the winding gears in Elias’s workshop. A lamp that won’t wind won’t hold a flame.' },
+];
+
+export const BRAM_AFTER_CHEST_DONE = [
+  { who: 'Bram', text: 'The gears are humming again, I can hear them from here. Up you go — lens, oil, wick, flame. The Starling is counting on you.' },
+];
+
+export const GEARS_NOTE = [
+  { who: 'Mara', text: 'Elias’s note, pinned above the bench: “The winding gears seized the night the light went out.”' },
+  { who: 'Mara', text: '“Turn each brass gear till its tooth points to the sky — all three — or the lamp will never wind.”' },
+];
+
 export const LOOKS = {
   boat: [
     { who: 'Mara', text: 'The Starling, my father’s boat, waiting for a light that isn’t there. I won’t let her sail blind tonight.' },
@@ -40,6 +57,9 @@ export const LOOKS = {
   painting: [
     { who: 'Mara', text: 'A storm at sea, painted by Elias himself. The frame hangs crooked — as if something were hidden behind it.' },
   ],
+  workbench: [
+    { who: 'Mara', text: 'Elias’s tools, laid out neat as a sailor’s knots: oil rags, a spare wick, and a brass crank gone green with age.' },
+  ],
 };
 
 export const JOURNAL_INTRO = 'Find the three lens shards, then relight the great lamp before dawn.';
@@ -50,6 +70,8 @@ export const JOURNAL_ENTRIES = {
   oil: 'The lamp needs oil, a fresh wick, and a flame — in that order, or so Elias wrote.',
   lensDone: 'The lens is whole again. Now: oil, wick, flame.',
   lit: 'The light is burning! The Starling will see the shore.',
+  gears: 'Elias’s note: turn each brass gear till its tooth points to the sky — all three — or the lamp will never wind.',
+  winder: 'The winding gears hum again. The lamp can hold its light now.',
 };
 
 export const ENDING_LINES = [

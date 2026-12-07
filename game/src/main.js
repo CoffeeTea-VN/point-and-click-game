@@ -132,6 +132,7 @@ if (params.get('selftest') === '1') {
 
   (async () => {
     try {
+      if (!shot && game.state.scene !== 'title') throw new Error(`title screen missing, scene=${game.state.scene}`);
       startSea();
       startGame(game.state);
       game.syncDom();
@@ -145,6 +146,16 @@ if (params.get('selftest') === '1') {
       await doHotspot('desk');
       await doHotspot('painting');
       await doHotspot('painting');
+      await doHotspot('workshop');
+      await doHotspot('note');
+      await doHotspot('gear1');
+      await doHotspot('gear1');
+      await doHotspot('gear1');
+      await doHotspot('gear2');
+      await doHotspot('gear3');
+      await doHotspot('gear3');
+      if (!game.state.flags.winderFixed) throw new Error('winder not fixed after gear puzzle');
+      await doHotspot('exit');
       await useItem('brassKey', 'cellarDoor');
       await doHotspot('cellarDoor');
       game.clickInventory('matches');
@@ -161,8 +172,8 @@ if (params.get('selftest') === '1') {
       await useItem('matches', 'lamp');
       await sleep(300);
       const state = game.state;
-      const won = state.scene === 'end' && state.flags.won && state.flags.lampLit;
-      log.push(`FINAL scene=${state.scene} score=${state.score} moves=${state.moves} won=${won}`);
+      const won = state.scene === 'end' && state.flags.won && state.flags.lampLit && state.flags.winderFixed && state.score === 1000;
+      log.push(`FINAL scene=${state.scene} score=${state.score} moves=${state.moves} winderFixed=${state.flags.winderFixed} won=${won}`);
       result.textContent = won ? `SELFTEST PASS | ${log.join(' ; ')}` : `SELFTEST FAIL | ${log.join(' ; ')}`;
       result.dataset.status = won ? 'pass' : 'fail';
     } catch (err) {

@@ -283,26 +283,53 @@ export function paintTitle(ctx, t) {
   moon(ctx, 1050, 110, 42);
   sea(ctx, 470, '#0d2137', '#274b63');
   lighthouseTower(ctx, 320, 560, 330, false);
+  // jetty in the foreground, with Mara and old Bram waiting on it
+  ctx.fillStyle = '#4a3220';
+  ctx.fillRect(820, 560, 380, 160);
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 2;
+  for (let x = 820; x < 1200; x += 90) {
+    ctx.beginPath();
+    ctx.moveTo(x, 560);
+    ctx.lineTo(x, 720);
+    ctx.stroke();
+  }
+  drawMara(ctx, 890, 560, false, t);
+  drawBram(ctx, 1020, 560, t);
   // title text painted on the scene
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(330, 120, 620, 150);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(300, 110, 680, 170);
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(300, 110, 680, 170);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(308, 118, 664, 154);
+  ctx.fillStyle = '#7a5a10';
+  ctx.font = 'bold 76px Georgia, serif';
+  ctx.fillText('THE LAST LIGHT', 643, 183);
   ctx.fillStyle = '#ffe9a8';
-  ctx.font = 'bold 64px Georgia, serif';
-  ctx.fillText('THE LAST LIGHT', 640, 185);
+  ctx.fillText('THE LAST LIGHT', 640, 180);
   ctx.fillStyle = '#f3ead8';
   ctx.font = 'italic 26px Georgia, serif';
-  ctx.fillText('A point-and-click mystery of the lighthouse keeper', 640, 228);
+  ctx.fillText('A point-and-click mystery of the lighthouse keeper', 640, 226);
+  ctx.save();
+  ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 3);
   ctx.font = '20px Georgia, serif';
   ctx.fillStyle = '#ffd166';
   ctx.fillText('Click anywhere to begin  ·  J for journal  ·  I for inventory', 640, 258);
+  ctx.restore();
 }
 
-export function paintEnding(ctx, score, moves) {
+export function paintEnding(ctx, score, moves, t) {
   sky(ctx, '#0b1026', '#274b63', '#7a5a3a');
   stars(ctx, 999, 90);
   lighthouseTower(ctx, 640, 620, 380, true);
   sea(ctx, 560, '#12303f', '#2a5a6b');
+  ctx.fillStyle = '#4a3220';
+  ctx.fillRect(0, 600, VIEW.width, 120);
+  drawMara(ctx, 400, 620, false, t);
+  drawBram(ctx, 880, 620, t);
   ctx.fillStyle = 'rgba(5,8,20,0.45)';
   ctx.fillRect(240, 62, 800, 200);
   ctx.textAlign = 'center';
@@ -325,6 +352,7 @@ export function paintScene(ctx, scene, state, t) {
   else if (scene === 'base') paintBase(ctx, state, t);
   else if (scene === 'cellar') paintCellar(ctx, state, t);
   else if (scene === 'lamp') paintLamp(ctx, state, t);
+  else if (scene === 'workshop') paintWorkshop(ctx, state, t);
 }
 
 function paintDock(ctx, state, t) {
@@ -388,6 +416,11 @@ function paintDock(ctx, state, t) {
     ctx.fill();
   }
   drawGull(ctx, 945, 185, t, state.flags.gullGone);
+  const bg = ctx.createRadialGradient(1075, 520, 10, 1075, 520, 170);
+  bg.addColorStop(0, 'rgba(255,200,90,0.14)');
+  bg.addColorStop(1, 'rgba(255,200,90,0)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(905, 350, 340, 340);
   drawBram(ctx, 1075, 600, t);
   // path sign
   ctx.fillStyle = '#6b4a2f';
@@ -492,6 +525,26 @@ function paintBase(ctx, state, t) {
   ctx.font = 'bold 16px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText('▲ LAMP ROOM', 835, 205);
+  // workshop door (upper right wall)
+  ctx.fillStyle = '#3b2a1a';
+  ctx.fillRect(1080, 170, 120, 200);
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1080, 170, 120, 200);
+  ctx.beginPath();
+  ctx.arc(1140, 270, 34, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(1140 + Math.cos(a) * 34, 270 + Math.sin(a) * 34);
+    ctx.lineTo(1140 + Math.cos(a) * 44, 270 + Math.sin(a) * 44);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#d4af37';
+  ctx.font = 'bold 13px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WORKSHOP', 1140, 160);
   rug(ctx, 640, 660, 420, 60);
 }
 
@@ -685,10 +738,131 @@ function paintLamp(ctx, state, t) {
     ctx.quadraticCurveTo(750, 440, 720, 400);
     ctx.fill();
   }
+  if (state.flags.lampLit) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,233,168,0.13)';
+    ctx.beginPath();
+    ctx.moveTo(720, 260);
+    ctx.lineTo(80, 120);
+    ctx.lineTo(80, 420);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(720, 260);
+    ctx.lineTo(1200, 120);
+    ctx.lineTo(1200, 420);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
   // stairs down
   ctx.fillStyle = '#2c1a0e';
   for (let i = 0; i < 4; i += 1) {
     ctx.fillRect(1140, 480 + i * 26, 110 - i * 6, 20);
   }
   rug(ctx, 720, 660, 380, 54);
+}
+
+function drawGear(ctx, cx, cy, r, rot, solved) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.fillStyle = solved ? '#d4af37' : '#8b6f47';
+  for (let i = 0; i < 12; i += 1) {
+    ctx.rotate(Math.PI / 6);
+    ctx.fillRect(-6, -r - 12, 12, 14);
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5d4037';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  // the marker tooth points to the sky when the gear is at 0
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(-7, -r - 16, 14, 20);
+  ctx.restore();
+}
+
+function paintWorkshop(ctx, state, t) {
+  woodWall(ctx, '#3a2a1a');
+  // dawn window
+  const dawn = ctx.createLinearGradient(90, 130, 90, 320);
+  dawn.addColorStop(0, '#e8a33d');
+  dawn.addColorStop(1, '#7a4a5a');
+  ctx.fillStyle = dawn;
+  ctx.fillRect(90, 130, 210, 190);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.beginPath();
+  ctx.arc(250, 290, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#2c1a0e';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(90, 130, 210, 190);
+  plankFloor(ctx, 560);
+  // gear backplate
+  ctx.fillStyle = '#2c2416';
+  ctx.fillRect(400, 120, 560, 260);
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(400, 120, 560, 260);
+  const solved = state.flags.winderFixed;
+  if (solved) {
+    const g = ctx.createRadialGradient(680, 250, 20, 680, 250, 320);
+    g.addColorStop(0, 'rgba(255,209,102,0.25)');
+    g.addColorStop(1, 'rgba(255,209,102,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(360, 80, 640, 340);
+  }
+  drawGear(ctx, 495, 245, 62, state.flags.gear1 * Math.PI / 2, solved);
+  drawGear(ctx, 675, 225, 75, state.flags.gear2 * Math.PI / 2, solved);
+  drawGear(ctx, 855, 245, 62, state.flags.gear3 * Math.PI / 2, solved);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = 'bold 20px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('I', 495, 350);
+  ctx.fillText('II', 675, 350);
+  ctx.fillText('III', 855, 350);
+  // workbench with tools
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(150, 480, 260, 110);
+  ctx.fillStyle = '#8b6f47';
+  ctx.fillRect(150, 480, 260, 10);
+  ctx.fillStyle = '#5d4037';
+  ctx.fillRect(180, 450, 60, 12);
+  ctx.fillRect(230, 448, 10, 30);
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath();
+  ctx.arc(330, 460, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f0e6d2';
+  ctx.fillRect(360, 452, 30, 20);
+  // Elias's note, pinned on the wall
+  ctx.fillStyle = '#f3ead8';
+  ctx.fillRect(1080, 150, 130, 130);
+  ctx.strokeStyle = '#8b6f47';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1080, 150, 130, 130);
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath();
+  ctx.arc(1145, 152, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(1095, 185 + i * 20);
+    ctx.lineTo(1195, 185 + i * 20);
+    ctx.stroke();
+  }
+  // stairs back down
+  ctx.fillStyle = '#2c1a0e';
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillRect(40, 480 + i * 26, 110 - i * 6, 20);
+  }
+  ctx.fillStyle = '#d4af37';
+  ctx.font = 'bold 16px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('▼ GROUND FLOOR', 95, 465);
 }
