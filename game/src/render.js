@@ -2,7 +2,7 @@
 // the glowing hotspots, Mara walking, the dialogue bar, the inventory strip,
 // the journal panel and the score. The canvas is the game; the DOM is its furniture.
 import { HOTSPOTS, ITEM_DEFS, VIEW } from './config.js';
-import { currentLine } from './world.js';
+import { currentLine, nextHint } from './world.js';
 import { drawMara, paintEnding, paintScene, paintTitle } from './art.js';
 import { JOURNAL_INTRO } from './story.js';
 
@@ -75,14 +75,11 @@ export function createRenderer(canvas, dom, game) {
     if (state.scene === 'title') {
       paintTitle(ctx, t);
     } else if (state.scene === 'end') {
-      paintEnding(ctx, state.score, state.moves, t);
+      paintEnding(ctx, state, t);
     } else {
       paintScene(ctx, state.scene, state, t);
       drawHotspotGlow(t);
       drawMara(ctx, state.mara.x, state.mara.y, state.mara.walking, t);
-      if (state.scene === 'cellar' && !state.flags.lanternLit) {
-        // Mara is the only thing visible in the dark; keep her drawn above it.
-      }
     }
     if (!game.noFade) {
       const fade = 1 - (now - sceneSince) / 300;
@@ -137,7 +134,13 @@ export function createRenderer(canvas, dom, game) {
     const shards = state.flags.shardsPlaced;
     dom.objective.textContent = state.flags.won
       ? 'The light is lit — the Starling is safe!'
-      : `Find the 3 lens shards (${shards} set) · relight the lamp before dawn`;
+      : `Next: ${nextHint(state)} · Shards ${shards}/3 set`;
+    // the dawn bar: how much of the light is restored before sunrise
+    const pct = Math.round((state.score / 1000) * 100);
+    dom.dawnFill.style.width = `${pct}%`;
+    dom.dawnLabel.textContent = state.flags.won
+      ? 'Dawn breaks — the light is lit!'
+      : `Before dawn — ${pct}% of the light restored`;
   }
 
   function syncJournal() {
@@ -149,7 +152,7 @@ export function createRenderer(canvas, dom, game) {
     const prog = document.createElement('li');
     prog.className = 'journal-progress';
     const f = state.flags;
-    prog.textContent = `Lens shards set: ${f.shardsPlaced}/3 · Lamp: oil ${f.lampOil ? '✓' : '—'} · wick ${f.lampWick ? '✓' : '—'} · flame ${f.lampLit ? '✓' : '—'} · gears ${f.winderFixed ? 'wound ✓' : 'seized —'}`;
+    prog.textContent = `Lens shards set: ${f.shardsPlaced}/3 · Lens: ${f.lensHoisted ? 'raised ✓' : 'low —'} · Lamp: oil ${f.lampOil ? '✓' : '—'} · wick ${f.lampWick ? '✓' : '—'} · flame ${f.lampLit ? '✓' : '—'} · gears ${f.winderFixed ? 'wound ✓' : 'seized —'}`;
     dom.journalList.appendChild(prog);
     for (const entry of state.journal) {
       const li = document.createElement('li');

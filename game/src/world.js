@@ -2,8 +2,9 @@
 // carries, what each hotspot does, what each item does to each hotspot, and
 // how the lamp finally lights. The renderer only shows this state; input only
 // asks it to act.
-import { GROUND, HOTSPOTS, SCORE, SCENE_ENTRY } from './config.js';
-import { BRAM_AFTER_CHEST, BRAM_AFTER_CHEST_DONE, BRAM_AFTER_KEY, BRAM_AFTER_LANTERN, BRAM_AFTER_SHARD, BRAM_FIRST, BRAM_LATE, GEARS_NOTE, INTRO, JOURNAL_ENTRIES, LOOKS } from './story.js';
+import { GROUND, HOTSPOTS, SCORE, SCENE_ENTRY, WALK_SPEED } from './config.js';
+import { BRAM_AFTER_CHEST, BRAM_AFTER_GEARS, BRAM_AFTER_HOIST, BRAM_AFTER_KEY, BRAM_AFTER_LANTERN, BRAM_AFTER_SHARD, BRAM_FIRST, BRAM_LATE, GEARS_NOTE, INTRO, JOURNAL_ENTRIES, LOOKS } from './story.js';
+import { soundError, soundGull, soundPickup, soundWin } from './audio.js';
 
 export function freshState() {
   return {
@@ -28,6 +29,8 @@ export function freshState() {
       gear2: 3,
       gear3: 2,
       winderFixed: false,
+      hoistPulls: 0,
+      lensHoisted: false,
       shardsPlaced: 0,
       lampOil: false,
       lampWick: false,
@@ -39,6 +42,8 @@ export function freshState() {
     journal: [],
     score: 0,
     moves: 0,
+    journalOpens: 0,
+    elapsedSec: 0,
     startedAt: Date.now(),
   };
 }
@@ -51,6 +56,7 @@ export function giveItem(state, id) {
   // Lens shards stack: Mara can carry all three at once.
   if (id !== 'shard' && hasItem(state, id)) return;
   state.inventory.push(id);
+  soundPickup();
 }
 
 export function takeItem(state, id) {
@@ -123,7 +129,7 @@ export function walkToPoint(state, x) {
 export function stepWalk(state, dt) {
   if (!state.mara.walking || state.mara.targetX === null) return;
   const dx = state.mara.targetX - state.mara.x;
-  const step = 340 * dt;
+  const step = WALK_SPEED * dt;
   if (Math.abs(dx) <= step) {
     state.mara.x = state.mara.targetX;
     state.mara.walking = false;
@@ -151,6 +157,7 @@ export function useItemOn(state, item, spotId) {
     takeItem(state, 'fish');
     giveItem(state, 'shard');
     addScore(state, 'feedGull');
+    soundGull();
     say(state, [
       { who: 'Mara', text: 'Here, you old thief. One fresh fish, as agreed.' },
       { who: 'Mara', text: 'It dropped something shiny! A shard of the great lens — the first of three.' },
@@ -191,7 +198,11 @@ export function useItemOn(state, item, spotId) {
     say(state, [{ who: 'Mara', text: 'Oil and wick are ready — but the winding gears are seized. The lamp won’t hold a flame until they turn. The workshop, off the ground floor, holds the gears.' }]);
     return true;
   }
-  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && f.winderFixed && !f.lampLit) {
+  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && f.winderFixed && !f.lensHoisted) {
+    say(state, [{ who: 'Mara', text: 'Oil, wick, gears wound — but the lens still hangs low. I must haul it up on the pulley rope first.' }]);
+    return true;
+  }
+  if (spotId === 'lamp' && item === 'matches' && f.lampOil && f.lampWick && f.winderFixed && f.lensHoisted && !f.lampLit) {
     f.lampLit = true;
     f.won = true;
     takeItem(state, 'matches');
@@ -225,6 +236,7 @@ export function activateHotspot(state, spotId) {
       return;
     }
     say(state, [{ who: 'Mara', text: 'That doesn’t work here.' }]);
+    soundError();
     state.selected = null;
     return;
   }
@@ -269,8 +281,10 @@ export function activateHotspot(state, spotId) {
         say(state, BRAM_FIRST);
       } else if (f.chestOpened && !f.winderFixed) {
         say(state, BRAM_AFTER_CHEST);
+      } else if (f.chestOpened && !f.lensHoisted) {
+        say(state, BRAM_AFTER_GEARS);
       } else if (f.chestOpened) {
-        say(state, BRAM_AFTER_CHEST_DONE);
+        say(state, BRAM_AFTER_HOIST);
       } else if (f.lanternLit) {
         say(state, BRAM_AFTER_LANTERN);
       } else if (f.gullGone && !f.doorUnlocked) {
@@ -436,9 +450,32 @@ export function activateHotspot(state, spotId) {
   if (scene === 'lamp') {
     if (spotId === 'lens') {
       if (f.shardsPlaced === 3) {
-        say(state, [{ who: 'Mara', text: 'The lens is whole, waiting for the lamp beneath it to burn.' }]);
+        say(state, [{ who: 'Mara', text: f.lensHoisted ? 'The lens is whole and hauled high, waiting for the lamp beneath it to burn.' : 'The lens is whole — but it hangs low. The pulley rope will haul it up.' }]);
       } else {
         say(state, [{ who: 'Mara', text: `The lens frame gapes open — ${3 - f.shardsPlaced} shard${3 - f.shardsPlaced === 1 ? '' : 's'} still missing. Select a shard in my pack, then click the frame.` }]);
+      }
+      return;
+    }
+    if (spotId === 'pulley') {
+      if (f.shardsPlaced < 3) {
+        say(state, [{ who: 'Mara', text: 'The pulley rope, rigged to haul the great lens up. But the lens isn’t whole yet — no point hauling a broken frame.' }]);
+        return;
+      }
+      if (f.lensHoisted) {
+        say(state, [{ who: 'Mara', text: 'The lens sits high in its frame, locked and true. It only needs the flame now.' }]);
+        return;
+      }
+      f.hoistPulls += 1;
+      if (f.hoistPulls >= 3) {
+        f.lensHoisted = true;
+        addScore(state, 'lensHoisted');
+        addJournal(state, 'hoist', JOURNAL_ENTRIES.hoist);
+        say(state, [
+          { who: 'Mara', text: 'Heave — and CLICK! The lens locks high in its frame, ready to catch the flame.' },
+          { who: 'Mara', text: 'Now: oil, wick, flame. The Starling is counting on me.' },
+        ]);
+      } else {
+        say(state, [{ who: 'Mara', text: `Heave! The lens rises a notch — ${3 - f.hoistPulls} more pull${3 - f.hoistPulls === 1 ? '' : 's'} and it will lock.` }]);
       }
       return;
     }
@@ -448,7 +485,7 @@ export function activateHotspot(state, spotId) {
       } else if (!f.lampWick) {
         say(state, [{ who: 'Mara', text: 'Oil is in. The lamp needs a fresh wick before it can burn.' }]);
       } else if (!f.lampLit) {
-        say(state, [{ who: 'Mara', text: f.winderFixed ? 'Oil and wick, ready. Strike a match — and the light comes home.' : 'Oil and wick, ready — but the winding gears are seized. I must fix them in the workshop first.' }]);
+        say(state, [{ who: 'Mara', text: f.winderFixed ? (f.lensHoisted ? 'Oil and wick, ready. Strike a match — and the light comes home.' : 'Oil and wick, ready — but the lens still hangs low. Haul it up on the pulley first.') : 'Oil and wick, ready — but the winding gears are seized. I must fix them in the workshop first.' }]);
       }
       return;
     }
@@ -468,6 +505,27 @@ export function winGame(state) {
   state.dialogue = [];
   state.dialogueIndex = 0;
   state.selected = null;
+  state.elapsedSec = Math.round((Date.now() - state.startedAt) / 1000);
+  soundWin();
+}
+
+// The next thing Mara should do, so the top bar can always point the player
+// at the story instead of leaving them stuck.
+export function nextHint(state) {
+  const f = state.flags;
+  if (!f.bramMet) return 'Talk to Old Bram on the dock';
+  if (!f.doorUnlocked) return 'Find the key to the lighthouse door';
+  if (!f.deskOpened) return 'Search the keeper’s desk';
+  if (!f.paintingMoved || !f.shardPaintingTaken) return 'Something hides behind the storm painting';
+  if (!f.lanternLit) return 'Light Bram’s lantern — matches + lantern, together';
+  if (!f.chestOpened) return 'Open the cellar chest';
+  if (!f.winderFixed) return 'Fix the winding gears in the workshop';
+  if (f.shardsPlaced < 3) return `Set the lens shards into the frame (${f.shardsPlaced}/3)`;
+  if (!f.lensHoisted) return 'Haul the lens up with the pulley rope';
+  if (!f.lampOil) return 'Oil the great lamp';
+  if (!f.lampWick) return 'Fit a fresh wick';
+  if (!f.lampLit) return 'Strike a match — light the lamp!';
+  return 'The light is lit — the Starling is safe!';
 }
 
 export function startGame(state) {

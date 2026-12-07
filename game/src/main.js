@@ -7,13 +7,15 @@ import { freshState, advanceDialogue, combineItems, startGame, stepWalk, walkToH
 import { createRenderer } from './render.js';
 import { bindInput } from './input.js';
 import { stageShot } from './shots.js';
-import { soundPickup, soundSuccess, soundWin, startSea, toggleMute } from './audio.js';
+import { soundSuccess, startSea, toggleMute } from './audio.js';
 import { ENDING_LINES } from './story.js';
 
 const canvas = document.getElementById('game');
 const dom = {
   score: document.getElementById('score'),
   objective: document.getElementById('objective'),
+  dawnFill: document.getElementById('dawn-fill'),
+  dawnLabel: document.getElementById('dawn-label'),
   dialogue: document.getElementById('dialogue'),
   dialogueName: document.getElementById('dialogue-name'),
   dialogueText: document.getElementById('dialogue-text'),
@@ -49,8 +51,11 @@ const game = {
     this.syncDom();
   },
   toggleJournal() {
-    const open = dom.journal.classList.toggle('hidden');
-    if (!open) this.renderer.syncJournal();
+    const nowHidden = dom.journal.classList.toggle('hidden');
+    if (!nowHidden) {
+      this.state.journalOpens = (this.state.journalOpens ?? 0) + 1;
+      this.renderer.syncJournal();
+    }
   },
   toggleMute() {
     const muted = toggleMute();
@@ -167,13 +172,17 @@ if (params.get('selftest') === '1') {
       await useItem('shard', 'lens');
       await useItem('shard', 'lens');
       await useItem('shard', 'lens');
+      await doHotspot('pulley');
+      await doHotspot('pulley');
+      await doHotspot('pulley');
+      if (!game.state.flags.lensHoisted) throw new Error('lens not hoisted after pulley pulls');
       await useItem('oilCan', 'lamp');
       await useItem('wick', 'lamp');
       await useItem('matches', 'lamp');
       await sleep(300);
       const state = game.state;
-      const won = state.scene === 'end' && state.flags.won && state.flags.lampLit && state.flags.winderFixed && state.score === 1000;
-      log.push(`FINAL scene=${state.scene} score=${state.score} moves=${state.moves} winderFixed=${state.flags.winderFixed} won=${won}`);
+      const won = state.scene === 'end' && state.flags.won && state.flags.lampLit && state.flags.winderFixed && state.flags.lensHoisted && state.score === 1000;
+      log.push(`FINAL scene=${state.scene} score=${state.score} moves=${state.moves} winderFixed=${state.flags.winderFixed} lensHoisted=${state.flags.lensHoisted} won=${won}`);
       result.textContent = won ? `SELFTEST PASS | ${log.join(' ; ')}` : `SELFTEST FAIL | ${log.join(' ; ')}`;
       result.dataset.status = won ? 'pass' : 'fail';
     } catch (err) {

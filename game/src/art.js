@@ -3,6 +3,83 @@
 // loaded from a file; the painter draws with gradients, shapes and light.
 import { VIEW } from './config.js';
 
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function lerpColor(c1, c2, t) {
+  const p = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const [r1, g1, b1] = p(c1);
+  const [r2, g2, b2] = p(c2);
+  return `rgb(${Math.round(lerp(r1, r2, t))},${Math.round(lerp(g1, g2, t))},${Math.round(lerp(b1, b2, t))})`;
+}
+
+// How close dawn is: 0 at night, 1 when the lamp burns. Every solved step
+// pushes the sky a little brighter, so the world visibly warms as Mara works.
+export function dawnProgress(state) {
+  const f = state.flags;
+  let p = 0;
+  p += f.shardsPlaced * 0.08;
+  if (f.lanternLit) p += 0.08;
+  if (f.chestOpened) p += 0.12;
+  if (f.winderFixed) p += 0.16;
+  if (f.lensHoisted) p += 0.16;
+  if (f.lampLit) p += 0.24;
+  return Math.min(1, p);
+}
+
+function dawnSky(ctx, progress) {
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+  g.addColorStop(0, lerpColor('#0b1026', '#2c3e6b', progress));
+  g.addColorStop(0.55, lerpColor('#1b2a4a', '#8a5a6e', progress));
+  g.addColorStop(1, lerpColor('#2f4a5e', '#e8a33d', progress));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
+// The sun itself, low and golden, fading in once the story is past halfway.
+function dawnSun(ctx, x, y, progress) {
+  if (progress <= 0.5) return;
+  const a = (progress - 0.5) * 2;
+  const g = ctx.createRadialGradient(x, y, 4, x, y, 120);
+  g.addColorStop(0, `rgba(255,214,120,${(0.9 * a).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(255,214,120,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 120, y - 120, 240, 240);
+  ctx.fillStyle = `rgba(255,233,168,${(0.95 * a).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 26, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// Fireflies outside, dust motes inside: tiny golden lights drifting on the air.
+function fireflies(ctx, seed, count, t, x0, y0, x1, y1) {
+  let s = seed;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < count; i += 1) {
+    const bx = x0 + rnd() * (x1 - x0);
+    const by = y0 + rnd() * (y1 - y0);
+    const ph = rnd() * Math.PI * 2;
+    const x = bx + Math.sin(t * 0.4 + ph) * 12;
+    const y = by + Math.cos(t * 0.3 + ph * 1.7) * 8;
+    const a = 0.25 + 0.45 * Math.abs(Math.sin(t * 1.4 + ph));
+    ctx.fillStyle = `rgba(255,220,130,${(a * 0.35).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,240,180,${a.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function vignette(ctx) {
+  const g = ctx.createRadialGradient(640, 360, 300, 640, 360, 780);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
 function sky(ctx, top, mid, bottom) {
   const g = ctx.createLinearGradient(0, 0, 0, VIEW.height);
   g.addColorStop(0, top);
@@ -12,7 +89,7 @@ function sky(ctx, top, mid, bottom) {
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
 }
 
-function stars(ctx, seed, count) {
+function stars(ctx, seed, count, t = 0) {
   let s = seed;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   ctx.fillStyle = '#fff8dc';
@@ -20,7 +97,9 @@ function stars(ctx, seed, count) {
     const x = rnd() * VIEW.width;
     const y = rnd() * 300;
     const r = rnd() * 1.6 + 0.5;
-    ctx.globalAlpha = 0.35 + rnd() * 0.6;
+    const base = 0.35 + rnd() * 0.6;
+    const ph = rnd() * Math.PI * 2;
+    ctx.globalAlpha = base * (0.6 + 0.4 * Math.sin(t * 2 + ph));
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -45,7 +124,7 @@ function moon(ctx, x, y, r) {
   ctx.fill();
 }
 
-function sea(ctx, y, base, crest) {
+function sea(ctx, y, base, crest, t = 0) {
   const g = ctx.createLinearGradient(0, y, 0, VIEW.height);
   g.addColorStop(0, crest);
   g.addColorStop(1, base);
@@ -57,7 +136,7 @@ function sea(ctx, y, base, crest) {
     const yy = y + 22 + row * 34;
     ctx.beginPath();
     for (let x = 0; x <= VIEW.width; x += 40) {
-      const wave = Math.sin((x + row * 130) / 90) * 5;
+      const wave = Math.sin((x + row * 130 + t * 36) / 90) * 5;
       if (x === 0) ctx.moveTo(x, yy + wave);
       else ctx.lineTo(x, yy + wave);
     }
@@ -65,7 +144,7 @@ function sea(ctx, y, base, crest) {
   }
 }
 
-function lighthouseTower(ctx, x, baseY, h, lit) {
+function lighthouseTower(ctx, x, baseY, h, lit, beamT) {
   const w = 110;
   ctx.fillStyle = '#f3ead8';
   ctx.beginPath();
@@ -101,15 +180,17 @@ function lighthouseTower(ctx, x, baseY, h, lit) {
     g.addColorStop(1, 'rgba(255,233,168,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - 260, baseY - h - 312, 520, 520);
+    // the beam sweeps: it rocks gently from side to side, like a real beacon
+    const tilt = beamT === undefined ? 0 : Math.sin(beamT * 0.6) * 60;
     ctx.fillStyle = 'rgba(255,233,168,0.22)';
     ctx.beginPath();
     ctx.moveTo(x, baseY - h - 52);
-    ctx.lineTo(x - 420, baseY - h - 110);
-    ctx.lineTo(x - 420, baseY - h + 6);
+    ctx.lineTo(x - 420, baseY - h - 110 + tilt);
+    ctx.lineTo(x - 420, baseY - h + 6 + tilt);
     ctx.closePath();
     ctx.moveTo(x, baseY - h - 52);
-    ctx.lineTo(x + 420, baseY - h - 110);
-    ctx.lineTo(x + 420, baseY - h + 6);
+    ctx.lineTo(x + 420, baseY - h - 110 - tilt);
+    ctx.lineTo(x + 420, baseY - h + 6 - tilt);
     ctx.closePath();
     ctx.fill();
   }
@@ -164,6 +245,11 @@ export function drawMara(ctx, x, groundY, walking, t) {
   const y = groundY + bob;
   ctx.save();
   ctx.translate(x, y);
+  // soft shadow on the ground
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, -bob + 3, 26, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
   // cloak
   ctx.fillStyle = '#1f6f6b';
   ctx.beginPath();
@@ -237,6 +323,11 @@ function drawGull(ctx, x, y, t, gone) {
 function drawBram(ctx, x, y, t) {
   ctx.save();
   ctx.translate(x, y);
+  // soft shadow on the ground
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 30, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = '#5d4037';
   ctx.beginPath();
   ctx.moveTo(0, -150);
@@ -279,9 +370,10 @@ function drawBram(ctx, x, y, t) {
 
 export function paintTitle(ctx, t) {
   sky(ctx, '#0b1026', '#1b2a4a', '#3a2f4d');
-  stars(ctx, 12345, 130);
+  stars(ctx, 12345, 130, t);
   moon(ctx, 1050, 110, 42);
-  sea(ctx, 470, '#0d2137', '#274b63');
+  sea(ctx, 470, '#0d2137', '#274b63', t);
+  fireflies(ctx, 21, 10, t, 700, 480, 1240, 550);
   lighthouseTower(ctx, 320, 560, 330, false);
   // jetty in the foreground, with Mara and old Bram waiting on it
   ctx.fillStyle = '#4a3220';
@@ -321,17 +413,21 @@ export function paintTitle(ctx, t) {
   ctx.restore();
 }
 
-export function paintEnding(ctx, score, moves, t) {
+export function paintEnding(ctx, state, t) {
+  const score = state.score;
+  const moves = state.moves;
   sky(ctx, '#0b1026', '#274b63', '#7a5a3a');
-  stars(ctx, 999, 90);
-  lighthouseTower(ctx, 640, 620, 380, true);
-  sea(ctx, 560, '#12303f', '#2a5a6b');
+  stars(ctx, 999, 90, t);
+  dawnSun(ctx, 1050, 300, 1);
+  lighthouseTower(ctx, 640, 620, 380, true, t);
+  sea(ctx, 560, '#12303f', '#2a5a6b', t);
+  fireflies(ctx, 7, 10, t, 80, 480, 1200, 580);
   ctx.fillStyle = '#4a3220';
   ctx.fillRect(0, 600, VIEW.width, 120);
   drawMara(ctx, 400, 620, false, t);
   drawBram(ctx, 880, 620, t);
   ctx.fillStyle = 'rgba(5,8,20,0.45)';
-  ctx.fillRect(240, 62, 800, 200);
+  ctx.fillRect(240, 62, 800, 240);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffe9a8';
   ctx.font = 'bold 56px Georgia, serif';
@@ -342,9 +438,14 @@ export function paintEnding(ctx, score, moves, t) {
   ctx.fillStyle = '#ffd166';
   ctx.font = 'bold 30px Georgia, serif';
   ctx.fillText(`Score: ${score} / 1000   ·   ${moves} moves`, 640, 200);
+  const mins = Math.floor((state.elapsedSec ?? 0) / 60);
+  const secs = (state.elapsedSec ?? 0) % 60;
   ctx.fillStyle = '#f3ead8';
   ctx.font = '20px Georgia, serif';
-  ctx.fillText('Thank you for playing — press R to play again.', 640, 240);
+  ctx.fillText(`Time ${mins}:${String(secs).padStart(2, '0')}  ·  journal opened ${state.journalOpens ?? 0}×`, 640, 232);
+  ctx.fillStyle = '#f3ead8';
+  ctx.font = '20px Georgia, serif';
+  ctx.fillText('Thank you for playing — press R to play again.', 640, 272);
 }
 
 export function paintScene(ctx, scene, state, t) {
@@ -353,14 +454,18 @@ export function paintScene(ctx, scene, state, t) {
   else if (scene === 'cellar') paintCellar(ctx, state, t);
   else if (scene === 'lamp') paintLamp(ctx, state, t);
   else if (scene === 'workshop') paintWorkshop(ctx, state, t);
+  vignette(ctx);
 }
 
 function paintDock(ctx, state, t) {
-  sky(ctx, '#0b1026', '#1b2a4a', '#2f4a5e');
-  stars(ctx, 777, 110);
+  const p = dawnProgress(state);
+  dawnSky(ctx, p);
+  stars(ctx, 777, 110, t);
   moon(ctx, 170, 100, 38);
-  sea(ctx, 430, '#0d2137', '#274b63');
-  lighthouseTower(ctx, 1180, 470, 300, false);
+  dawnSun(ctx, 950, 395, p);
+  sea(ctx, 430, '#0d2137', '#274b63', t);
+  lighthouseTower(ctx, 1180, 470, 300, state.flags.lampLit, t);
+  fireflies(ctx, 31, 12, t, 60, 380, 1240, 540);
   // boat
   ctx.fillStyle = '#4a2f1d';
   ctx.beginPath();
@@ -416,8 +521,10 @@ function paintDock(ctx, state, t) {
     ctx.fill();
   }
   drawGull(ctx, 945, 185, t, state.flags.gullGone);
+  // Bram's lantern light, flickering like a real flame
+  const flicker = 0.11 + 0.04 * Math.sin(t * 7) + 0.02 * Math.sin(t * 13);
   const bg = ctx.createRadialGradient(1075, 520, 10, 1075, 520, 170);
-  bg.addColorStop(0, 'rgba(255,200,90,0.14)');
+  bg.addColorStop(0, `rgba(255,200,90,${flicker.toFixed(3)})`);
   bg.addColorStop(1, 'rgba(255,200,90,0)');
   ctx.fillStyle = bg;
   ctx.fillRect(905, 350, 340, 340);
@@ -453,6 +560,8 @@ function paintBase(ctx, state, t) {
   ctx.moveTo(90, 225);
   ctx.lineTo(300, 225);
   ctx.stroke();
+  // dust motes drifting in the window light
+  fireflies(ctx, 77, 8, t, 110, 150, 300, 320);
   // front door
   ctx.fillStyle = '#5d4037';
   ctx.fillRect(560, 230, 160, 370);
@@ -659,8 +768,9 @@ function paintCellar(ctx, state, t) {
 }
 
 function paintLamp(ctx, state, t) {
-  sky(ctx, '#0b1026', '#1b2a4a', '#2f4a5e');
-  stars(ctx, 4242, 80);
+  const p = dawnProgress(state);
+  dawnSky(ctx, p);
+  stars(ctx, 4242, 80, t);
   // round room walls
   ctx.fillStyle = '#3a2f4d';
   ctx.fillRect(0, 0, VIEW.width, 200);
@@ -679,34 +789,36 @@ function paintLamp(ctx, state, t) {
   ctx.beginPath();
   ctx.arc(240, 210, 16, 0, Math.PI * 2);
   ctx.fill();
+  dawnSun(ctx, 240, 210, p);
   ctx.strokeStyle = '#d4af37';
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(195, 245, 95, 0, Math.PI * 2);
   ctx.stroke();
   plankFloor(ctx, 560);
-  // lens frame
+  // lens frame — it rides up the frame as Mara hauls the pulley rope
   const placed = state.flags.shardsPlaced;
+  const lensY = 260 - state.flags.hoistPulls * 22;
   ctx.strokeStyle = '#d4af37';
   ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.arc(720, 260, 140, 0, Math.PI * 2);
+  ctx.arc(720, lensY, 140, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = '#8b6f47';
   ctx.lineWidth = 4;
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2;
     ctx.beginPath();
-    ctx.moveTo(720 + Math.cos(a) * 140, 260 + Math.sin(a) * 140);
-    ctx.lineTo(720 + Math.cos(a) * 170, 260 + Math.sin(a) * 170);
+    ctx.moveTo(720 + Math.cos(a) * 140, lensY + Math.sin(a) * 140);
+    ctx.lineTo(720 + Math.cos(a) * 170, lensY + Math.sin(a) * 170);
     ctx.stroke();
   }
   for (let i = 0; i < placed; i += 1) {
     const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
     ctx.fillStyle = 'rgba(255,233,168,0.9)';
     ctx.beginPath();
-    ctx.moveTo(720, 260);
-    ctx.arc(720, 260, 132, a - 0.9, a + 0.9);
+    ctx.moveTo(720, lensY);
+    ctx.arc(720, lensY, 132, a - 0.9, a + 0.9);
     ctx.closePath();
     ctx.fill();
   }
@@ -714,7 +826,7 @@ function paintLamp(ctx, state, t) {
     ctx.fillStyle = '#f3ead8';
     ctx.font = 'bold 20px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${3 - placed} shard${3 - placed === 1 ? '' : 's'} missing`, 720, 265);
+    ctx.fillText(`${3 - placed} shard${3 - placed === 1 ? '' : 's'} missing`, 720, lensY + 5);
   }
   // the great lamp
   ctx.fillStyle = '#2c3e50';
@@ -742,19 +854,41 @@ function paintLamp(ctx, state, t) {
     ctx.save();
     ctx.fillStyle = 'rgba(255,233,168,0.13)';
     ctx.beginPath();
-    ctx.moveTo(720, 260);
+    ctx.moveTo(720, lensY);
     ctx.lineTo(80, 120);
     ctx.lineTo(80, 420);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(720, 260);
+    ctx.moveTo(720, lensY);
     ctx.lineTo(1200, 120);
     ctx.lineTo(1200, 420);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+    fireflies(ctx, 55, 10, t, 500, 120, 940, 420);
   }
+  // pulley rope that hauls the lens up, with its brass wheel
+  ctx.strokeStyle = '#8b6f47';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(1040, 140);
+  ctx.lineTo(860, lensY - 130);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(1040, 150);
+  ctx.lineTo(1040, 470);
+  ctx.stroke();
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath();
+  ctx.arc(1040, 140, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5d4037';
+  ctx.beginPath();
+  ctx.arc(1040, 140, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(1028, 440, 24, 34);
   // stairs down
   ctx.fillStyle = '#2c1a0e';
   for (let i = 0; i < 4; i += 1) {
@@ -800,6 +934,8 @@ function paintWorkshop(ctx, state, t) {
   ctx.strokeStyle = '#2c1a0e';
   ctx.lineWidth = 8;
   ctx.strokeRect(90, 130, 210, 190);
+  // dust motes drifting in the dawn light
+  fireflies(ctx, 91, 8, t, 100, 140, 290, 310);
   plankFloor(ctx, 560);
   // gear backplate
   ctx.fillStyle = '#2c2416';
@@ -809,8 +945,9 @@ function paintWorkshop(ctx, state, t) {
   ctx.strokeRect(400, 120, 560, 260);
   const solved = state.flags.winderFixed;
   if (solved) {
+    const pulse = 0.2 + 0.08 * Math.sin(t * 2);
     const g = ctx.createRadialGradient(680, 250, 20, 680, 250, 320);
-    g.addColorStop(0, 'rgba(255,209,102,0.25)');
+    g.addColorStop(0, `rgba(255,209,102,${pulse.toFixed(3)})`);
     g.addColorStop(1, 'rgba(255,209,102,0)');
     ctx.fillStyle = g;
     ctx.fillRect(360, 80, 640, 340);

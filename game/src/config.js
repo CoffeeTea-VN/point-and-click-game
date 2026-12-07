@@ -49,6 +49,7 @@ export const HOTSPOTS = {
   lamp: [
     { id: 'lens', x: 520, y: 110, w: 400, h: 300, verb: 'Use', label: 'Lens frame' },
     { id: 'lamp', x: 620, y: 430, w: 200, h: 130, verb: 'Use', label: 'The great lamp' },
+    { id: 'pulley', x: 1000, y: 110, w: 80, h: 360, verb: 'Pull', label: 'Pulley rope' },
     { id: 'window', x: 90, y: 150, w: 210, h: 190, verb: 'Look', label: 'Sea window' },
     { id: 'stairsDown', x: 1140, y: 470, w: 110, h: 140, verb: 'Go', label: 'Stairs down' },
   ],
@@ -88,5 +89,6 @@ export const SCORE = {
   chestOpened: 150,
   shardPlaced: 50,
   gearsFixed: 100,
-  lampLit: 200,
+  lensHoisted: 100,
+  lampLit: 100,
 };

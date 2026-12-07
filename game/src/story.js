@@ -32,8 +32,12 @@ export const BRAM_AFTER_CHEST = [
   { who: 'Bram', text: 'Three shards, you say? Then up you go, girl — but first, the winding gears in Elias’s workshop. A lamp that won’t wind won’t hold a flame.' },
 ];
 
-export const BRAM_AFTER_CHEST_DONE = [
-  { who: 'Bram', text: 'The gears are humming again, I can hear them from here. Up you go — lens, oil, wick, flame. The Starling is counting on you.' },
+export const BRAM_AFTER_GEARS = [
+  { who: 'Bram', text: 'The gears are humming again, I can hear them from here. But the lens still hangs low, girl — haul it up on the pulley rope before you strike that match.' },
+];
+
+export const BRAM_AFTER_HOIST = [
+  { who: 'Bram', text: 'Lens up, gears wound — now it’s oil, wick, and flame, Mara. The Starling is nearly home.' },
 ];
 
 export const GEARS_NOTE = [
@@ -72,6 +76,7 @@ export const JOURNAL_ENTRIES = {
   lit: 'The light is burning! The Starling will see the shore.',
   gears: 'Elias’s note: turn each brass gear till its tooth points to the sky — all three — or the lamp will never wind.',
   winder: 'The winding gears hum again. The lamp can hold its light now.',
+  hoist: 'The lens hangs low in its frame. The pulley rope will haul it up, a notch at a time.',
 };
 
 export const ENDING_LINES = [
